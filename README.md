@@ -2,6 +2,8 @@
 
 **One HTML file. Formulas never distort. Handwriting goes into the exported PDF.**
 
+[中文](README.zh.md) · English
+
 A slide player for teaching mathematics (and anything else that needs typeset formulas),
 built as a single self-contained HTML file. Open it in a browser, project it, write on it
 with a stylus, and export a PDF that contains your annotations.
@@ -148,3 +150,7 @@ PC with no internet. A deck that needs a CDN is a deck that fails on the day it 
 MIT — see [LICENSE](LICENSE).
 
 KaTeX is also MIT licensed and is bundled at build time, not vendored in this repository.
+
+---
+
+[中文版](README.zh.md) · [MIT License](LICENSE)
