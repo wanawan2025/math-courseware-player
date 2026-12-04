@@ -30,15 +30,15 @@ def find_katex():
     cands = [
         os.environ.get("KATEX_DIR"),
         os.path.join(ROOT, "katex"),
+        os.path.join(ROOT, "node_modules", "katex"),        # npm install katex（在仓库根）
         os.path.join(os.path.dirname(ROOT), "node_modules", "katex"),
-        os.path.join(ROOT, "node_modules", "katex"),
     ]
     for c in cands:
         if c and os.path.exists(os.path.join(c, "katex.min.js")):
             return c
     sys.exit(
         "找不到 KaTeX。请任选一种方式安装后重试：\n"
-        "  1) npm install katex\n"
+        "  1) npm install katex          （装在仓库根，脚本会自动找到）\n"
         "  2) 从 https://github.com/KaTeX/KaTeX/releases 下载，解压后把 katex/ 放到仓库根目录\n"
         "  3) 设置环境变量 KATEX_DIR 指向 KaTeX 目录"
     )
