@@ -1,0 +1,13 @@
+# Python
+__pycache__/
+*.py[cod]
+
+# Node
+node_modules/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# 注意：打包产物 courseware.html **是提交进仓库的**。
+# 这个项目的核心价值就是「下载一个文件双击即用」，不该让人先装环境。
