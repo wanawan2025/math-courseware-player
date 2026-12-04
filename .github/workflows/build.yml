@@ -1,0 +1,46 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  pack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install KaTeX
+        run: npm install katex@0.16.11 --no-save
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Pack single-file courseware
+        run: python build/pack.py examples/content.trig.js courseware.html
+
+      - name: Verify no external references
+        run: |
+          python - <<'PY'
+          import io, re, sys
+          html = io.open("courseware.html", encoding="utf-8").read()
+          assert 'src="katex/' not in html, "external katex reference remains"
+          assert 'src="内容.js"' not in html, "external content reference remains"
+          assert "base64," in html, "fonts were not inlined"
+          assert len(html) > 1_000_000, "packed file suspiciously small"
+          print("OK: %d bytes, no external references" % len(html))
+          PY
+
+      - name: Upload packed file
+        uses: actions/upload-artifact@v4
+        with:
+          name: courseware-html
+          path: courseware.html
