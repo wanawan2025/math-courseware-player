@@ -17,7 +17,13 @@ jobs:
           node-version: '20'
 
       - name: Install KaTeX
-        run: npm install katex@0.16.11 --no-save
+        # ⚠️ 用 KaTeX 的 GitHub release 包，而不是 npm 包。
+        #    npm 上的 katex 把文件放在 dist/ 下（katex/dist/katex.min.js），
+        #    与 release 包的目录结构不同；release 包的结构与 pack.py 的预期一致。
+        run: |
+          curl -fsSL -o katex.tgz https://github.com/KaTeX/KaTeX/releases/download/v0.16.11/katex.tar.gz
+          mkdir -p katex && tar -xzf katex.tgz -C katex --strip-components=1
+          ls katex/katex.min.js katex/contrib/auto-render.min.js
 
       - name: Set up Python
         uses: actions/setup-python@v5
