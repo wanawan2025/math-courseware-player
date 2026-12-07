@@ -42,12 +42,13 @@ This player takes a different position:
 | **Handwriting layer** | Transparent canvas over the slide. Pen down = write. No mode switch. |
 | **Ink in exported PDF** | Exported PDF includes your strokes, page by page. |
 | **Ink persistence** | Save strokes to a `.json` file, reload them later. Strokes are restored per page on open. |
-| **Page management** | Duplicate the current page (with its ink), insert a blank page, delete a page. |
-| **Full-screen** | `F` toggles fullscreen. `Esc` exits. |
+| **Page management** | Duplicate the current page (with its ink), insert a blank white page, delete a page. |
+| **Previous / next buttons** | Always-available toolbar buttons, disabled at the first and last slide; keyboard and edge arrows also work. |
+| **Full-screen** | `F` toggles fullscreen. `Esc` exits. Clear/delete use an in-page dialog and do not interrupt fullscreen. |
 | **Keyboard navigation** | `→` `←` `Space` `PageUp` `PageDown` `Enter` `Backspace`. |
 | **Fixed 1600×900 stage** | Slides are authored at a fixed size and scaled to fit any projector. Identical layout everywhere. |
 | **Undo / erase** | `Ctrl+Z` undoes a stroke. Six colours, three nib widths. |
-| **Print stylesheet** | The print path is what produces the annotated PDF. |
+| **A4 printing** | Export to A4 landscape with a white background; 16:9 slide content is centered and handwriting is preserved. |
 
 ---
 

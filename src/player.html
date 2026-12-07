@@ -17,9 +17,12 @@
 
   /* ================= 页 ================= */
   .slide{position:absolute;left:0;top:0;width:1600px;height:900px;
-         padding:52px 80px 56px;display:none;flex-direction:column;
+         padding:0;display:none;flex-direction:column;
          background:var(--paper);color:var(--ink);overflow:hidden}
   .slide.on{display:flex}
+  .slide.blank{background:#fff}
+  .slide-inner{position:relative;width:1600px;height:900px;
+         padding:52px 80px 56px;display:flex;flex-direction:column;flex:0 0 auto}
 
   /* ================= 手写层 ================= */
   .ink{position:absolute;left:0;top:0;width:1600px;height:900px;z-index:9;
@@ -75,20 +78,39 @@
     font-size:13px;z-index:300;opacity:0;transition:opacity .3s;pointer-events:none}
   #toast.on{opacity:1}
 
+  /* ================= 页面内确认框 ================= */
+  .confirm-mask{position:fixed;inset:0;z-index:500;display:flex;align-items:center;
+    justify-content:center;padding:20px;background:rgba(0,0,0,.48)}
+  .confirm-mask[hidden]{display:none}
+  .confirm-box{width:360px;max-width:100%;padding:24px;border-radius:12px;
+    background:#fff;color:#1F2421;box-shadow:0 18px 60px rgba(0,0,0,.35)}
+  .confirm-text{font-size:18px;line-height:1.6;margin-bottom:22px}
+  .confirm-actions{display:flex;justify-content:flex-end;gap:10px}
+  .confirm-actions button{min-width:76px;padding:8px 16px;border:1px solid #d8d8d8;
+    border-radius:7px;background:#fff;color:#1F2421;font:inherit;cursor:pointer}
+  .confirm-actions button:hover{background:#f2f2f2}
+  .confirm-actions .primary{border-color:var(--accent);background:var(--accent);color:#fff}
+  .confirm-actions .primary:hover{background:#843226}
+
   /* ================= 打印 / 导出 PDF =================
-     用 px 而不是 mm，且不依赖 zoom —— 老版火狐/国产浏览器也能正确分页 */
-  @page{ size:1600px 900px; margin:0 }
+     A4 横向、纯白背景，16:9 课件内容等比居中 */
+  @page{ size:A4 landscape; margin:0 }
   @media print{
     html,body{background:#fff;overflow:visible;height:auto;width:auto}
     #stage{position:static;display:block}
-    #wrap{width:1600px;height:auto;box-shadow:none;background:transparent}
+    #wrap{width:297mm;height:auto;box-shadow:none;background:#fff}
     #deck{position:static;transform:none !important;zoom:1 !important;
-          width:1600px;height:auto;background:transparent}
-    .slide{position:relative;display:flex !important;width:1600px;height:900px;
+          width:297mm;height:auto;background:#fff}
+    .slide{position:relative;display:block !important;width:297mm;height:210mm;
+      margin:0;padding:0;background:#fff !important;overflow:hidden;
       page-break-after:always;break-after:page;
       page-break-inside:avoid;break-inside:avoid}
+    .slide-inner{position:absolute;left:50%;top:50%;
+      transform:translate(-50%,-50%) scale(.68);transform-origin:center center;
+      width:1600px;height:900px;background:#fff !important}
+    .top{display:none !important}
     .slide:last-child{page-break-after:auto;break-after:auto}
-    #bar,.nav,#toast{display:none !important}
+    #bar,.nav,#toast,.confirm-mask{display:none !important}
     *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
   }
 </style>
@@ -136,6 +158,15 @@
 </div>
 
 <div id="toast"></div>
+<div class="confirm-mask" id="confirmMask" hidden role="dialog" aria-modal="true" aria-labelledby="confirmText">
+  <div class="confirm-box">
+    <div class="confirm-text" id="confirmText"></div>
+    <div class="confirm-actions">
+      <button type="button" id="confirmCancel">取消</button>
+      <button type="button" id="confirmOk" class="primary">确定</button>
+    </div>
+  </div>
+</div>
 <input type="file" id="fileInk" accept=".json,application/json" style="display:none">
 
 <script src="katex/katex.min.js"></script>
@@ -155,6 +186,12 @@ var nextBtn = document.getElementById('bNext');
 var prevNav = document.getElementById('prev');
 var nextNav = document.getElementById('next');
 var toast = document.getElementById('toast');
+var confirmMask = document.getElementById('confirmMask');
+var confirmText = document.getElementById('confirmText');
+var confirmOk = document.getElementById('confirmOk');
+var confirmCancel = document.getElementById('confirmCancel');
+var confirmAction = null;
+var confirmReturnFocus = null;
 
 var cur = 0, slides = [], ink = new Map();
 var KEY = 'deck_ink:' + (document.title || 'untitled');
@@ -171,8 +208,11 @@ if (window.DECK_CSS) {
 }
 SLIDES.forEach(function(html){
   var s = document.createElement('section');
+  var inner = document.createElement('div');
   s.className = 'slide';
-  s.innerHTML = html;
+  inner.className = 'slide-inner';
+  inner.innerHTML = html;
+  s.appendChild(inner);
   deck.appendChild(s);
 });
 slides = [].slice.call(deck.querySelectorAll('.slide'));
@@ -208,7 +248,8 @@ function makeInk(slide){
   var c = document.createElement('canvas');
   c.className = 'ink';
   c.width = 1; c.height = 1;          /* 懒分配：先不占内存 */
-  slide.appendChild(c);
+  var inner = slide.querySelector('.slide-inner') || slide;
+  inner.appendChild(c);
   var rec = { canvas:c, ctx:c.getContext('2d'), strokes:[], redo:[], ready:false };
   ink.set(slide, rec);
   return rec;
@@ -373,11 +414,8 @@ function addPage(mode){
     showToast('已复制本页（含手写）');
   } else {
     node = document.createElement('section');
-    node.className = 'slide';
-    node.innerHTML =
-      '<div class="top"></div>' +
-      '<div class="hd"><div class="subj">板书</div><div class="when">空白页</div></div>' +
-      '<div class="rule"></div>';
+    node.className = 'slide blank';
+    node.innerHTML = '<div class="slide-inner"><div class="top"></div></div>';
     deck.insertBefore(node, curSlide.nextSibling);
     reindex();
     makeInk(node);
@@ -391,16 +429,17 @@ function addPage(mode){
 function delPage(){
   if (slides.length <= 1){ showToast('只剩一页，不能删'); return; }
   var s = slides[cur];
-  if (!confirm('删除第 ' + (cur+1) + ' 页？')) return;
-  var rec = ink.get(s);
-  if (rec) ink.delete(s);
-  s.remove();
-  reindex();
-  cur = Math.min(cur, slides.length - 1);
-  slides[cur].classList.add('on');
-  updateBar();
-  saveInk();
-  showToast('已删除');
+  askConfirm('删除第 ' + (cur+1) + ' 页？', function(){
+    var rec = ink.get(s);
+    if (rec) ink.delete(s);
+    s.remove();
+    reindex();
+    cur = Math.min(cur, slides.length - 1);
+    slides[cur].classList.add('on');
+    updateBar();
+    saveInk();
+    showToast('已删除');
+  });
 }
 
 /* ================= 6. 撤销 / 清空 ================= */
@@ -415,13 +454,14 @@ function undo(){
 function clearPage(){
   var rec = ink.get(slides[cur]);
   if (!rec || !rec.strokes.length){ showToast('本页没有手写'); return; }
-  if (!confirm('清空本页手写？')) return;
-  rec.strokes.length = 0; rec.redo.length = 0;
-  /* 清空后把画布缩回 1×1，把内存还给系统 */
-  rec.canvas.width = 1; rec.canvas.height = 1;
-  rec.ready = false;
-  saveInk();
-  showToast('已清空本页手写');
+  askConfirm('清空本页手写？', function(){
+    rec.strokes.length = 0; rec.redo.length = 0;
+    /* 清空后把画布缩回 1×1，把内存还给系统 */
+    rec.canvas.width = 1; rec.canvas.height = 1;
+    rec.ready = false;
+    saveInk();
+    showToast('已清空本页手写');
+  });
 }
 
 /* ================= 7. 笔迹存取 ================= */
@@ -505,8 +545,33 @@ function showToast(msg){
   tTimer = setTimeout(function(){ toast.classList.remove('on'); }, 1900);
 }
 
+function askConfirm(message, action){
+  confirmText.textContent = message;
+  confirmAction = action;
+  confirmReturnFocus = document.activeElement;
+  confirmMask.hidden = false;
+  confirmCancel.focus();
+}
+
+function closeConfirm(){
+  confirmMask.hidden = true;
+  confirmAction = null;
+  if (confirmReturnFocus && confirmReturnFocus.focus) confirmReturnFocus.focus();
+  confirmReturnFocus = null;
+}
+
 /* ================= 10. 事件 ================= */
 slides.forEach(function(s){ makeInk(s); });
+
+confirmOk.onclick = function(){
+  var action = confirmAction;
+  closeConfirm();
+  if (action) action();
+};
+confirmCancel.onclick = closeConfirm;
+confirmMask.onclick = function(e){
+  if (e.target === confirmMask) closeConfirm();
+};
 
 deck.addEventListener('pointerdown', function(e){
   if (e.target.classList && e.target.classList.contains('ink')) strokeStart(e);
@@ -563,6 +628,10 @@ function toggleFull(){
 
 document.addEventListener('keydown', function(e){
   var k = e.key;
+  if (!confirmMask.hidden){
+    if (k === 'Escape'){ e.preventDefault(); closeConfirm(); }
+    return;
+  }
   if (e.ctrlKey && (k === 'z' || k === 'Z')){ e.preventDefault(); undo(); return; }
   if (e.ctrlKey && (k === 'p' || k === 'P')){ e.preventDefault(); exportPDF(); return; }
   if (e.ctrlKey || e.metaKey) return;
