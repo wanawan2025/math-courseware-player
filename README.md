@@ -1,14 +1,14 @@
-# Math Courseware Player
+# Cross-platform Math Courseware Player
 
-**One HTML file. Formulas never distort. Handwriting goes into the exported PDF.**
+**One HTML file, cross-platform. Formulas never distort. Handwriting goes into the exported PDF.**
 
 [中文](README.zh.md) · English
 
-A slide player for teaching mathematics (and anything else that needs typeset formulas),
-built as a single self-contained HTML file. Open it in a browser, project it, write on it
-with a stylus, and export a PDF that contains your annotations.
+A cross-platform slide player for teaching mathematics (and anything else that needs typeset formulas),
+built as a single self-contained HTML file. It runs in modern browsers on Windows, macOS, and Linux.
+Open it in a browser, project it, write on it with a stylus, and export a PDF that contains your annotations.
 
-No server, no network calls, no build step required to *use* it.
+No installation, no server, no network calls, and no build step required to *use* it.
 
 ---
 
@@ -49,6 +49,26 @@ This player takes a different position:
 | **Fixed 1600×900 stage** | Slides are authored at a fixed size and scaled to fit any projector. Identical layout everywhere. |
 | **Undo / erase** | `Ctrl+Z` undoes a stroke. Six colours, three nib widths. |
 | **A4 printing** | Export to A4 landscape with a white background; 16:9 slide content is centered and handwriting is preserved. |
+
+---
+
+## How to import or replace a deck
+
+1. **Use the included deck**: double-click `courseware.html` and press `F`. Nothing to import.
+2. **Prepare your content**: copy `examples/content.trig.js` to `mycontent.js`, then edit the text,
+   questions, and formulas in VS Code or Notepad. You can also ask an AI to generate the content file
+   using the structure below.
+3. **Build the single-file player**:
+
+   ```bash
+   python build/pack.py mycontent.js mycourseware.html
+   ```
+
+4. **Use it in class**: double-click `mycourseware.html`, or replace `courseware.html` with it.
+
+> PPT and PDF files cannot be dragged directly into the player. You can give your lesson plan,
+> questions, or PPT outline to an AI and ask it to convert them into the content structure.
+> See the [full usage guide](docs/使用说明.md) for syntax, formulas, and a ready-to-copy AI prompt.
 
 ---
 
