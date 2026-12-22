@@ -65,13 +65,6 @@
   #pg{color:#9a9a9a;font-size:12px;min-width:56px;text-align:center;
       font-variant-numeric:tabular-nums}
 
-  .nav{position:fixed;top:50%;transform:translateY(-50%);z-index:90;
-    width:46px;height:80px;border:0;border-radius:10px;cursor:pointer;
-    background:rgba(26,26,26,.5);color:#eee;font-size:22px;
-    opacity:0;transition:opacity .2s}
-  .nav:hover:not(:disabled){opacity:1;background:rgba(26,26,26,.85)}
-  .nav:disabled{opacity:0;cursor:default;pointer-events:none}
-  #prev{left:10px} #next{right:10px}
 
   #toast{position:fixed;top:22px;left:50%;transform:translateX(-50%);
     background:rgba(26,26,26,.93);color:#fff;padding:9px 18px;border-radius:8px;
@@ -123,12 +116,14 @@
 
 <div id="stage"><div id="wrap"><div id="deck"></div></div></div>
 
-<button type="button" class="nav" id="prev" title="上一页（← / PageUp）" aria-label="上一页">‹</button>
-<button type="button" class="nav" id="next" title="下一页（→ / PageDown）" aria-label="下一页">›</button>
-
 <div id="bar">
   <button id="bPen" class="on" title="手写（P）">✎ 手写</button>
   <button id="bErase" title="橡皮（E）">⌫ 橡皮</button>
+  <div class="sep"></div>
+  <button id="bLine" title="直线（L）">／ 直线</button>
+  <button id="bArrow" title="箭头（A）">↗ 箭头</button>
+  <button id="bRect" title="矩形（R）">□ 矩形</button>
+  <button id="bEllipse" title="椭圆（O）">○ 椭圆</button>
   <div class="sep"></div>
   <span class="dot on" data-c="#C0392B" style="background:#C0392B" title="红"></span>
   <span class="dot" data-c="#1F2421" style="background:#1F2421" title="黑"></span>
@@ -144,13 +139,12 @@
   <button id="bUndo" title="撤销（Ctrl+Z）">↶ 撤销</button>
   <button id="bClear" title="清空本页手写">清空</button>
   <div class="sep"></div>
-  <button id="bDup" title="复制当前页为新页（含手写，D）">＋ 复制本页</button>
+  <button id="bDup" title="复制当前页为新页（空白，不带手写，D）">＋ 复制本页</button>
   <button id="bBlank" title="插入空白页（N）">＋ 空白页</button>
   <button id="bDel" title="删除当前页">🗑 删页</button>
   <div class="sep"></div>
-  <button id="bPdf" title="导出 PDF（Ctrl+P）">⤓ 导出 PDF</button>
-  <button id="bSaveInk" title="把笔迹存成文件">存笔迹</button>
-  <button id="bLoadInk" title="从文件载入笔迹">载笔迹</button>
+  <button id="bSaveHTML" title="把当前页和笔迹存成一个 HTML 文件">💾 保存笔迹</button>
+  <button id="bLoadInk" title="从 JSON 文件载入笔迹">载笔迹</button>
   <div class="sep"></div>
   <button id="bFull" title="全屏（F）">⛶ 全屏</button>
   <div class="sep"></div>
@@ -274,8 +268,6 @@ var bar   = document.getElementById('bar');
 var pgEl  = document.getElementById('pg');
 var prevBtn = document.getElementById('bPrev');
 var nextBtn = document.getElementById('bNext');
-var prevNav = document.getElementById('prev');
-var nextNav = document.getElementById('next');
 var toast = document.getElementById('toast');
 var confirmMask = document.getElementById('confirmMask');
 var confirmText = document.getElementById('confirmText');
@@ -297,15 +289,17 @@ if (window.DECK_CSS) {
   st.textContent = window.DECK_CSS;
   document.head.appendChild(st);
 }
-SLIDES.forEach(function(html){
-  var s = document.createElement('section');
-  var inner = document.createElement('div');
-  s.className = 'slide';
-  inner.className = 'slide-inner';
-  inner.innerHTML = html;
-  s.appendChild(inner);
-  deck.appendChild(s);
-});
+if (!deck.querySelector('.slide')){
+  SLIDES.forEach(function(html){
+    var s = document.createElement('section');
+    var inner = document.createElement('div');
+    s.className = 'slide';
+    inner.className = 'slide-inner';
+    inner.innerHTML = html;
+    s.appendChild(inner);
+    deck.appendChild(s);
+  });
+}
 slides = [].slice.call(deck.querySelectorAll('.slide'));
 slides[0].classList.add('on');
 
@@ -358,10 +352,14 @@ function ensureInk(rec){
 
 var S = { tool:'pen', color:'#C0392B', width:4, drawing:false, rec:null, pts:[] };
 
+var TOOL_BTNS = { pen:'bPen', erase:'bErase', line:'bLine', arrow:'bArrow', rect:'bRect', ellipse:'bEllipse' };
+
 function setTool(t){
   S.tool = t;
-  document.getElementById('bPen').classList.toggle('on', t === 'pen');
-  document.getElementById('bErase').classList.toggle('on', t === 'erase');
+  Object.keys(TOOL_BTNS).forEach(function(k){
+    var b = document.getElementById(TOOL_BTNS[k]);
+    if (b) b.classList.toggle('on', k === t);
+  });
   slides.forEach(function(s){
     var r = ink.get(s);
     if (r) r.canvas.style.cursor = (t === 'erase') ? 'cell' : 'crosshair';
@@ -407,6 +405,37 @@ function drawSeg(rec, pts, color, width){
   ctx.restore();
 }
 
+function drawShape(rec, s){
+  var ctx = rec.ctx, p0 = s.pts[0], p1 = s.pts[1] || s.pts[0];
+  ctx.save();
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.strokeStyle = s.color;
+  ctx.lineWidth = s.width;
+  ctx.beginPath();
+  if (s.kind === 'line'){
+    ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y);
+  } else if (s.kind === 'arrow'){
+    ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y);
+    var ang = Math.atan2(p1.y - p0.y, p1.x - p0.x);
+    var hd = Math.max(14, s.width * 3.2);
+    ctx.moveTo(p1.x, p1.y); ctx.lineTo(p1.x - hd * Math.cos(ang - 0.42), p1.y - hd * Math.sin(ang - 0.42));
+    ctx.moveTo(p1.x, p1.y); ctx.lineTo(p1.x - hd * Math.cos(ang + 0.42), p1.y - hd * Math.sin(ang + 0.42));
+  } else if (s.kind === 'rect'){
+    ctx.rect(Math.min(p0.x, p1.x), Math.min(p0.y, p1.y), Math.abs(p1.x - p0.x), Math.abs(p1.y - p0.y));
+  } else if (s.kind === 'ellipse'){
+    ctx.ellipse((p0.x + p1.x) / 2, (p0.y + p1.y) / 2,
+                Math.abs(p1.x - p0.x) / 2, Math.abs(p1.y - p0.y) / 2, 0, 0, Math.PI * 2);
+  }
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawStroke(rec, s){
+  if (s.kind && s.kind !== 'pen') drawShape(rec, s);
+  else drawSeg(rec, s.pts, s.color, s.width);
+}
+
 function redraw(rec){
   ensureInk(rec);
   var c = rec.canvas;
@@ -417,8 +446,7 @@ function redraw(rec){
   rec.ctx.save();
   rec.ctx.scale(DPR, DPR);
   for (var i = 0; i < rec.strokes.length; i++){
-    var s = rec.strokes[i];
-    drawSeg(rec, s.pts, s.color, s.width);
+    drawStroke(rec, rec.strokes[i]);
   }
   rec.ctx.restore();
 }
@@ -438,24 +466,38 @@ function strokeStart(e){
 function strokeMove(e){
   if (!S.drawing || !S.rec) return;
   var p = pos(e, S.rec.canvas);
-  var pts = S.pts;
-  var last = pts[pts.length-1];
-  if (Math.abs(p.x-last.x) < 1 && Math.abs(p.y-last.y) < 1) return;
-  pts.push(p);
-  drawSeg(S.rec, pts.slice(Math.max(0, pts.length-2)), S.tool === 'erase' ? 'erase' : S.color,
-          S.tool === 'erase' ? 26 : S.width);
+  if (S.tool === 'pen' || S.tool === 'erase'){
+    var pts = S.pts;
+    var last = pts[pts.length-1];
+    if (Math.abs(p.x-last.x) < 1 && Math.abs(p.y-last.y) < 1) return;
+    pts.push(p);
+    drawSeg(S.rec, pts.slice(Math.max(0, pts.length-2)), S.tool === 'erase' ? 'erase' : S.color,
+            S.tool === 'erase' ? 26 : S.width);
+  } else {
+    S.pts[1] = p;
+    redraw(S.rec);
+    drawShape(S.rec, { kind:S.tool, pts:[S.pts[0], p], color:S.color, width:S.width });
+  }
   e.preventDefault();
 }
 
 function strokeEnd(e){
   if (!S.drawing || !S.rec) return;
   S.drawing = false;
+  var isShape = (S.tool !== 'pen' && S.tool !== 'erase');
   if (S.pts.length){
-    S.rec.strokes.push({
-      pts: S.pts.slice(),
-      color: S.tool === 'erase' ? 'erase' : S.color,
-      width: S.tool === 'erase' ? 26 : S.width
-    });
+    if (isShape){
+      var p0 = S.pts[0], p1 = S.pts[1] || S.pts[0];
+      if (Math.abs(p1.x - p0.x) > 3 || Math.abs(p1.y - p0.y) > 3){
+        S.rec.strokes.push({ kind:S.tool, pts:[p0, p1], color:S.color, width:S.width });
+      }
+    } else {
+      S.rec.strokes.push({
+        pts: S.pts.slice(),
+        color: S.tool === 'erase' ? 'erase' : S.color,
+        width: S.tool === 'erase' ? 26 : S.width
+      });
+    }
     redraw(S.rec);
     saveInk();
   }
@@ -478,8 +520,6 @@ function updateBar(){
   var atEnd = cur === slides.length - 1;
   prevBtn.disabled = atStart;
   nextBtn.disabled = atEnd;
-  prevNav.disabled = atStart;
-  nextNav.disabled = atEnd;
 }
 
 /* ================= 5. 新建 / 删除页 ================= */
@@ -495,14 +535,9 @@ function addPage(mode){
     node.classList.remove('on');
     deck.insertBefore(node, curSlide.nextSibling);
     reindex();
-    var rec = makeInk(node);
-    var src = ink.get(curSlide);
-    if (src && src.strokes.length){
-      rec.strokes = JSON.parse(JSON.stringify(src.strokes));
-      redraw(rec);
-    }
+    makeInk(node);
     go(slides.indexOf(node));
-    showToast('已复制本页（含手写）');
+    showToast('已复制本页（空白）');
   } else {
     node = document.createElement('section');
     node.className = 'slide blank';
@@ -567,11 +602,17 @@ function saveInk(){
 }
 
 function restoreInk(){
-  var raw = null;
-  try{ raw = localStorage.getItem(KEY); }catch(e){}
-  if (!raw) return 0;
-  var data;
-  try{ data = JSON.parse(raw); }catch(e){ return 0; }
+  var data = null;
+  try{
+    var emb = document.getElementById('deckInkData');
+    if (emb && emb.textContent.trim()) data = JSON.parse(emb.textContent);
+  }catch(e){ data = null; }
+  if (!data){
+    var raw = null;
+    try{ raw = localStorage.getItem(KEY); }catch(e){}
+    if (!raw) return 0;
+    try{ data = JSON.parse(raw); }catch(e){ return 0; }
+  }
   if (!data || !data.pages) return 0;
   var n = 0;
   data.pages.forEach(function(strokes, i){
@@ -621,10 +662,38 @@ function importInk(file){
   fr.readAsText(file);
 }
 
-/* ================= 8. 导出 PDF ================= */
-function exportPDF(){
-  showToast('打开打印窗口 → 目标选「另存为 PDF」');
-  setTimeout(function(){ window.print(); }, 350);
+/* ================= 8. 保存笔迹（整份 HTML） ================= */
+function serializeHTML(){
+  var clone = document.documentElement.cloneNode(true);
+  [].slice.call(clone.querySelectorAll('canvas.ink')).forEach(function(c){ c.remove(); });
+  [].slice.call(clone.querySelectorAll('.slide')).forEach(function(s){ s.classList.remove('on'); });
+  var old = clone.querySelector('#deckInkData'); if (old) old.remove();
+  var tt = clone.querySelector('#toast'); if (tt) tt.textContent = '';
+  var data = { v:1, title: document.title, pages: slides.map(function(s){
+    var r = ink.get(s); return r ? r.strokes : [];
+  })};
+  var sc = document.createElement('script');
+  sc.id = 'deckInkData'; sc.type = 'application/json';
+  sc.textContent = JSON.stringify(data);
+  /* 必须放在播放器脚本之前，restoreInk() 才能读到 */
+  var ps = [].slice.call(clone.querySelectorAll('script')).filter(function(x){
+    return x.textContent.indexOf('var W = 1600') >= 0;
+  })[0];
+  if (ps && ps.parentNode) ps.parentNode.insertBefore(sc, ps);
+  else clone.querySelector('body').appendChild(sc);
+  return '<!doctype html>\n' + clone.outerHTML;
+}
+
+function saveHTML(){
+  try{
+    var blob = new Blob([serializeHTML()], {type:'text/html;charset=utf-8'});
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = (document.title || '课件') + '.html';
+    a.click();
+    setTimeout(function(){ URL.revokeObjectURL(a.href); }, 4000);
+    showToast('已保存带笔迹的 HTML');
+  }catch(err){ showToast('保存失败：' + (err && err.message || err)); }
 }
 
 /* ================= 9. Toast ================= */
@@ -673,13 +742,16 @@ deck.addEventListener('pointercancel', function(e){ if (S.drawing) strokeEnd(e);
 
 document.getElementById('bPen').onclick   = function(){ setTool('pen'); };
 document.getElementById('bErase').onclick = function(){ setTool('erase'); };
+document.getElementById('bLine').onclick    = function(){ setTool('line'); };
+document.getElementById('bArrow').onclick   = function(){ setTool('arrow'); };
+document.getElementById('bRect').onclick    = function(){ setTool('rect'); };
+document.getElementById('bEllipse').onclick = function(){ setTool('ellipse'); };
 document.getElementById('bUndo').onclick  = undo;
 document.getElementById('bClear').onclick = clearPage;
 document.getElementById('bDup').onclick   = function(){ addPage('dup'); };
 document.getElementById('bBlank').onclick = function(){ addPage('blank'); };
 document.getElementById('bDel').onclick   = delPage;
-document.getElementById('bPdf').onclick   = exportPDF;
-document.getElementById('bSaveInk').onclick = exportInk;
+document.getElementById('bSaveHTML').onclick = saveHTML;
 document.getElementById('bLoadInk').onclick = function(){ document.getElementById('fileInk').click(); };
 document.getElementById('fileInk').onchange = function(e){
   if (e.target.files && e.target.files[0]) importInk(e.target.files[0]);
@@ -688,8 +760,6 @@ document.getElementById('fileInk').onchange = function(e){
 document.getElementById('bFull').onclick = toggleFull;
 prevBtn.onclick = function(){ go(cur - 1); };
 nextBtn.onclick = function(){ go(cur + 1); };
-prevNav.onclick = function(){ go(cur - 1); };
-nextNav.onclick = function(){ go(cur + 1); };
 
 [].slice.call(document.querySelectorAll('#bar .dot')).forEach(function(d){
   d.onclick = function(){
@@ -724,7 +794,6 @@ document.addEventListener('keydown', function(e){
     return;
   }
   if (e.ctrlKey && (k === 'z' || k === 'Z')){ e.preventDefault(); undo(); return; }
-  if (e.ctrlKey && (k === 'p' || k === 'P')){ e.preventDefault(); exportPDF(); return; }
   if (e.ctrlKey || e.metaKey) return;
   var el = e.target;
   if ((k === ' ' || k === 'Enter') && el && (
@@ -740,6 +809,10 @@ document.addEventListener('keydown', function(e){
     case 'End':  e.preventDefault(); go(slides.length - 1); break;
     case 'p': case 'P': setTool('pen'); break;
     case 'e': case 'E': setTool('erase'); break;
+    case 'l': case 'L': setTool('line'); break;
+    case 'a': case 'A': setTool('arrow'); break;
+    case 'r': case 'R': setTool('rect'); break;
+    case 'o': case 'O': setTool('ellipse'); break;
     case 'n': case 'N': addPage('blank'); break;
     case 'd': case 'D': addPage('dup'); break;
     case 'f': case 'F': toggleFull(); break;
@@ -763,6 +836,7 @@ render(deck);
 updateBar();
 var restored = restoreInk();
 window.__deck = { go:go, addPage:addPage, delPage:delPage, ink:ink, S:S,
+                  saveHTML:saveHTML, serializeHTML:serializeHTML, setTool:setTool,
                   slides:function(){ return slides; }, cur:function(){ return cur; },
                   scale:function(){ return scale; } };
 if (restored) showToast('已恢复上次的 ' + restored + ' 页手写');
