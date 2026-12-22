@@ -2,6 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>数学课件播放器</title>
 <style>
   :root{ --paper:#F7FAF6; --ink:#1F2421; --accent:#9C3D2E; --mute:#8A8578; }
@@ -13,7 +14,9 @@
   #stage{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
   #wrap{position:relative;background:#fff;box-shadow:0 10px 50px rgba(0,0,0,.55)}
   #deck{position:absolute;left:0;top:0;width:1600px;height:900px;
-        transform-origin:top left;background:#fff}
+        transform-origin:top left;background:#fff;
+        touch-action:none;-webkit-user-select:none;user-select:none;
+        -webkit-touch-callout:none}
 
   /* ================= 页 ================= */
   .slide{position:absolute;left:0;top:0;width:1600px;height:900px;
@@ -26,7 +29,8 @@
 
   /* ================= 手写层 ================= */
   .ink{position:absolute;left:0;top:0;width:1600px;height:900px;z-index:9;
-       touch-action:none;cursor:crosshair}
+       touch-action:none;cursor:crosshair;
+       -webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 
   /* ================= 工具栏 ================= */
   #bar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);
@@ -350,7 +354,8 @@ function ensureInk(rec){
   rec.ready = true;
 }
 
-var S = { tool:'pen', color:'#C0392B', width:4, drawing:false, rec:null, pts:[] };
+var S = { tool:'pen', color:'#C0392B', width:4, drawing:false, rec:null, pts:[],
+          pid:null, rect:null, raf:0, drawnN:1 };
 
 var TOOL_BTNS = { pen:'bPen', erase:'bErase', line:'bLine', arrow:'bArrow', rect:'bRect', ellipse:'bEllipse' };
 
@@ -366,8 +371,7 @@ function setTool(t){
   });
 }
 
-function pos(e, canvas){
-  var r = canvas.getBoundingClientRect();
+function posIn(e, r){
   return {
     x: (e.clientX - r.left) * (W / r.width),
     y: (e.clientY - r.top ) * (H / r.height)
@@ -451,57 +455,97 @@ function redraw(rec){
   rec.ctx.restore();
 }
 
+/* ---- 触屏 / 手写笔跟手优化 ----
+   1) 一次只认一个 pointerId：第二根手指或手掌误触不会打断当前笔画
+   2) pointerdown 时缓存 canvas 矩形；move 里不再调 getBoundingClientRect（强制重排，触屏上很卡）
+   3) 用 getCoalescedEvents() 取回浏览器合并掉的高频采样点，快写不丢点、圆滑
+   4) 用 requestAnimationFrame 合并绘制（一帧最多画一次），不再每个 move 都 stroke
+   5) 落笔先点一个圆点，笔尖一碰就有反应 */
+
+function isShapeTool(){ return S.tool !== 'pen' && S.tool !== 'erase'; }
+var rafFn = window.requestAnimationFrame || function(f){ return setTimeout(f, 16); };
+var cafFn = window.cancelAnimationFrame || function(id){ clearTimeout(id); };
+
 function strokeStart(e){
   var rec = ink.get(slides[cur]);
   if (!rec) return;
   if (e.pointerType === 'mouse' && e.button !== 0) return;
-  ensureInk(rec);                      /* 第一次落笔才分配内存 */
-  S.drawing = true; S.rec = rec;
-  S.pts = [pos(e, rec.canvas)];
+  if (S.drawing) return;                         /* 已有一根笔在画，忽略第二个触点 */
+  ensureInk(rec);                                /* 第一次落笔才分内存 */
+  S.drawing = true;
+  S.pid = e.pointerId;
+  S.rec = rec;
+  S.rect = rec.canvas.getBoundingClientRect();   /* 整笔只量一次 */
+  S.pts = [posIn(e, S.rect)];
+  S.drawnN = 1;
   rec.redo.length = 0;
   try{ rec.canvas.setPointerCapture(e.pointerId); }catch(err){}
+  if (!isShapeTool()){
+    drawSeg(rec, [S.pts[0]], S.tool === 'erase' ? 'erase' : S.color,
+            S.tool === 'erase' ? 26 : S.width);
+  }
   e.preventDefault();
 }
 
-function strokeMove(e){
-  if (!S.drawing || !S.rec) return;
-  var p = pos(e, S.rec.canvas);
-  if (S.tool === 'pen' || S.tool === 'erase'){
-    var pts = S.pts;
-    var last = pts[pts.length-1];
-    if (Math.abs(p.x-last.x) < 1 && Math.abs(p.y-last.y) < 1) return;
-    pts.push(p);
-    drawSeg(S.rec, pts.slice(Math.max(0, pts.length-2)), S.tool === 'erase' ? 'erase' : S.color,
-            S.tool === 'erase' ? 26 : S.width);
-  } else {
+function addSample(e){
+  var p = posIn(e, S.rect);
+  if (isShapeTool()){
     S.pts[1] = p;
-    redraw(S.rec);
-    drawShape(S.rec, { kind:S.tool, pts:[S.pts[0], p], color:S.color, width:S.width });
+    return true;
+  }
+  var last = S.pts[S.pts.length-1];
+  if (Math.abs(p.x-last.x) < 0.6 && Math.abs(p.y-last.y) < 0.6) return false;
+  S.pts.push(p);
+  return true;
+}
+
+function strokeMove(e){
+  if (!S.drawing || e.pointerId !== S.pid) return;
+  var evs = (e.getCoalescedEvents ? e.getCoalescedEvents() : null);
+  if (!evs || !evs.length) evs = [e];
+  var changed = false;
+  for (var i = 0; i < evs.length; i++){ if (addSample(evs[i])) changed = true; }
+  if (changed && !S.raf){
+    S.raf = rafFn(function(){
+      S.raf = 0;
+      if (!S.drawing || !S.rec) return;
+      var rec = S.rec;
+      if (isShapeTool()){
+        redraw(rec);
+        drawShape(rec, { kind:S.tool, pts:[S.pts[0], S.pts[1] || S.pts[0]], color:S.color, width:S.width });
+      } else if (S.pts.length > S.drawnN){
+        drawSeg(rec, S.pts.slice(Math.max(0, S.drawnN - 1)),
+                S.tool === 'erase' ? 'erase' : S.color,
+                S.tool === 'erase' ? 26 : S.width);
+        S.drawnN = S.pts.length;
+      }
+    });
   }
   e.preventDefault();
 }
 
 function strokeEnd(e){
   if (!S.drawing || !S.rec) return;
+  if (e && e.pointerId !== undefined && e.pointerId !== S.pid) return;
   S.drawing = false;
-  var isShape = (S.tool !== 'pen' && S.tool !== 'erase');
-  if (S.pts.length){
-    if (isShape){
-      var p0 = S.pts[0], p1 = S.pts[1] || S.pts[0];
-      if (Math.abs(p1.x - p0.x) > 3 || Math.abs(p1.y - p0.y) > 3){
-        S.rec.strokes.push({ kind:S.tool, pts:[p0, p1], color:S.color, width:S.width });
-      }
-    } else {
-      S.rec.strokes.push({
-        pts: S.pts.slice(),
-        color: S.tool === 'erase' ? 'erase' : S.color,
-        width: S.tool === 'erase' ? 26 : S.width
-      });
+  if (S.raf){ cafFn(S.raf); S.raf = 0; }
+  var rec = S.rec;
+  var pts = S.pts;
+  if (isShapeTool()){
+    var p0 = pts[0], p1 = pts[1] || pts[0];
+    if (Math.abs(p1.x - p0.x) > 3 || Math.abs(p1.y - p0.y) > 3){
+      rec.strokes.push({ kind:S.tool, pts:[p0, p1], color:S.color, width:S.width });
     }
-    redraw(S.rec);
-    saveInk();
+  } else if (pts.length){
+    rec.strokes.push({
+      pts: pts,
+      color: S.tool === 'erase' ? 'erase' : S.color,
+      width: S.tool === 'erase' ? 26 : S.width
+    });
   }
-  S.rec = null; S.pts = [];
+  redraw(rec);
+  saveInk();
+  S.rec = null; S.pts = []; S.pid = null; S.rect = null;
   if (e && e.preventDefault) e.preventDefault();
 }
 
@@ -735,10 +779,13 @@ confirmMask.onclick = function(e){
 
 deck.addEventListener('pointerdown', function(e){
   if (e.target.classList && e.target.classList.contains('ink')) strokeStart(e);
-});
-deck.addEventListener('pointermove', function(e){ if (S.drawing) strokeMove(e); });
-deck.addEventListener('pointerup',   function(e){ if (S.drawing) strokeEnd(e); });
-deck.addEventListener('pointercancel', function(e){ if (S.drawing) strokeEnd(e); });
+}, {passive:false});
+deck.addEventListener('pointermove', strokeMove, {passive:false});
+deck.addEventListener('pointerup',   strokeEnd, {passive:false});
+deck.addEventListener('pointercancel', strokeEnd, {passive:false});
+/* 笔/手指在屏幕上时，别让浏览器把移动解释成滚动或缩放 */
+deck.addEventListener('touchstart', function(e){ e.preventDefault(); }, {passive:false});
+deck.addEventListener('touchmove',  function(e){ e.preventDefault(); }, {passive:false});
 
 document.getElementById('bPen').onclick   = function(){ setTool('pen'); };
 document.getElementById('bErase').onclick = function(){ setTool('erase'); };
