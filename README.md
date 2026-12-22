@@ -1,178 +1,140 @@
-# Cross-platform Math Courseware Player
+# 跨平台数学课件播放器：单文件 HTML、离线公式、手写批注
 
-**One HTML file, cross-platform. Formulas never distort. Handwriting is saved back into an HTML file.**
+[![Release](https://img.shields.io/github/v/release/wanawan2025/math-courseware-player)](https://github.com/wanawan2025/math-courseware-player/releases)
+[![Build](https://github.com/wanawan2025/math-courseware-player/actions/workflows/build.yml/badge.svg)](https://github.com/wanawan2025/math-courseware-player/actions/workflows/build.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![中文说明](https://img.shields.io/badge/%E8%AF%B4%E6%98%8E-%E4%B8%AD%E6%96%87-blue.svg)](docs/使用说明.md)
 
-[中文](README.zh.md) · English
+**一个 HTML 文件，跨平台使用。公式永不变形。手写笔迹能存回 HTML。**
 
-A cross-platform slide player for teaching mathematics (and anything else that needs typeset formulas),
-built as a single self-contained HTML file. It runs in modern browsers on Windows, macOS, and Linux.
-Open it in a browser, project it, write on it with a stylus, and save the annotated deck as an HTML file.
+这是一个面向教师、课堂和投影场景的**数学课件播放器**，也可以用来展示其他需要 LaTeX/KaTeX 排版的内容。最终产物是**单个自包含 HTML 文件**：Windows、macOS、Linux 上的 Chrome、Edge、Firefox 等现代浏览器都能直接打开，不需要安装、不需要服务器、不依赖 CDN，断网也能上课。
 
-No installation, no server, no network calls, and no build step required to *use* it.
+> 关键词：数学课件播放器、网页课件、HTML 课件、LaTeX 公式、KaTeX、手写批注、课堂板书、离线课件、PPT 替代、投影课件、跨平台课件。
 
----
+## 直接下载使用
 
-## Why this exists
+前往 [Releases 下载页](https://github.com/wanawan2025/math-courseware-player/releases)，下载 `courseware.html`，双击打开后按 `F` 全屏即可。
 
-Math typesetting has a bad habit of living in pictures.
+版本变化见 [CHANGELOG](CHANGELOG.md)。
 
-In PowerPoint, a formula is an image: it blurs when projected, it cannot be edited as text,
-and it does not reflow. In most web slide tools, you paste LaTeX into a text box and hope
-the renderer agrees with your source. In a PDF, you cannot write anything at all.
+- 单文件约 **1.7 MB**，KaTeX 引擎和 60 个字体文件全部内嵌。
+- 可以拷到 U 盘、发邮件附件、放进学校内网，完全离线。
+- 手写、翻页、公式渲染都不需要网络。
 
-This player takes a different position:
+## 为什么做这个
 
-- **Formulas are rendered from source, every time.** KaTeX renders `$...$` and `$$...$$`
-  in your content file. There is no formula image anywhere in the pipeline.
-- **You can write on the slide, and the ink is saved back into the HTML.** A transparent
-  canvas layer sits above the content. "Save ink" writes the whole deck plus every stroke
-  into one HTML file, so you can reopen it later and keep writing.
-- **Everything ships in one file.** The KaTeX engine and its fonts are inlined as base64.
-  The file you email is the file that opens. Nothing to install, no CDN, works on a
-  machine with no internet.
+数学排版经常住在图片里：PPT 中的公式可能糊掉，PDF 不方便写，大多数网页课件又依赖 CDN。这个播放器换了一个思路：
 
----
+- **公式每次从源码渲染。** KaTeX 直接渲染 `$...$` 和 `$$...$$`，不会把公式变成图片。
+- **笔迹跟着课件走。** 透明 canvas 盖在内容层上，点「保存笔迹」会把整份课件和所有笔迹存成一个 HTML。
+- **所有东西装进一个文件。** 引擎、字体、内容、播放器代码和许可证都在 HTML 里，适合没网的教室电脑。
 
-## Features
+## 功能
 
-| | |
+| 功能 | 说明 |
 |---|---|
-| **Single-file output** | `python build/pack.py` produces one `.html` with engine + fonts inlined. Works offline. |
-| **LaTeX formulas** | KaTeX, inline `$x$` and display `$$x$$`. Never rasterized. |
-| **Handwriting layer** | Transparent canvas over the slide. Pen down = write. No mode switch. |
-| **Save ink** | One click saves the current deck and all strokes into a single HTML file. |
-| **Ink persistence** | Saved into the HTML file; `.json` export/import is also supported. Restored per page on open. |
-| **Page management** | Duplicate the current page (blank copy, figure kept, ink not copied), insert a blank page, delete a page. |
-| **Previous / next buttons** | Always-available toolbar buttons, disabled at the first and last slide; keyboard navigation also works. |
-| **Full-screen** | `F` toggles fullscreen. `Esc` exits. Clear/delete use an in-page dialog and do not interrupt fullscreen. |
-| **Keyboard navigation** | `→` `←` `Space` `PageUp` `PageDown` `Enter` `Backspace`. |
-| **Fixed 1600×900 stage** | Slides are authored at a fixed size and scaled to fit any projector. Identical layout everywhere. |
-| **Shapes** | Besides freehand: line, arrow, rectangle, ellipse. |
-| **Undo / erase** | `Ctrl+Z` undoes a stroke. Six colours, three nib widths. |
-| **No printer needed** | No system print dialog / virtual PDF printer: save the deck as HTML instead. |
+| 单文件离线产物 | `npm ci && npm run build` 生成一个 `.html`，无外链、无网络依赖 |
+| LaTeX / KaTeX 公式 | 行内 `$x$`、独立成行 `$$x$$` |
+| 手写层 | 鼠标、触屏、手写笔直接写，支持防手掌误触 |
+| 笔迹持久化 | 自动保存到浏览器；也可保存整份 HTML 或导出/导入 JSON |
+| 页面管理 | 复制当前页、插入空白页、删除当前页，页结构也会自动保存 |
+| 翻页 | 工具栏按钮、方向键、空格、PageUp/PageDown、Home/End |
+| 全屏 | `F` 切换，页面内确认框不会打断全屏 |
+| 绘图工具 | 自由笔、橡皮、直线、箭头、矩形、椭圆 |
+| 撤销 / 重做 | `Ctrl+Z` 撤销，`Ctrl+Shift+Z` 或 `Ctrl+Y` 重做 |
+| 固定 1600×900 舞台 | 等比缩放，投影布局一致，4:3 屏幕自动留黑边 |
+| 数据安全 | 不同课件使用独立 ID；导入 JSON 完整校验；保存 HTML 防脚本注入 |
 
----
+## 三步上课
 
-## How to import or replace a deck
+1. 下载 Releases 中的 `courseware.html`。
+2. 双击打开，按 `F` 全屏。
+3. 用翻页笔或键盘翻页，直接在页面上手写。
 
-1. **Use the included deck**: double-click `courseware.html` and press `F`. Nothing to import.
-2. **Prepare your content**: copy `examples/content.trig.js` to `mycontent.js`, then edit the text,
-   questions, and formulas in VS Code or Notepad. You can also ask an AI to generate the content file
-   using the structure below.
-3. **Build the single-file player**:
+讲完记得点「💾 保存笔迹」，把带笔迹的课件另存一份。
+
+## 导入自己的课件
+
+1. 复制 [`examples/content.trig.js`](examples/content.trig.js) 为 `mycontent.js`。
+2. 修改 `window.DECK_CSS` 和 `window.SLIDES`。
+3. 在仓库目录运行：
 
    ```bash
-   python build/pack.py mycontent.js mycourseware.html
+   npm ci
+   npm run build -- mycontent.js mycourseware.html
    ```
 
-4. **Use it in class**: double-click `mycourseware.html`, or replace `courseware.html` with it.
+4. 双击生成的 `mycourseware.html`。
 
-> PPT and PDF files cannot be dragged directly into the player. You can give your lesson plan,
-> questions, or PPT outline to an AI and ask it to convert them into the content structure.
-> See the [full usage guide](docs/使用说明.md) for syntax, formulas, and a ready-to-copy AI prompt.
+也可以把教案、题目或 PPT 大纲交给 AI，让它按内容文件结构生成 `window.SLIDES`。完整语法、公式写法与可复制提示词见 [完整使用说明](docs/使用说明.md)。
 
----
+> 不支持直接把 PPT 或 PDF 拖进播放器。这个工具适合文字、公式和简单排版；视频、动画和复杂演示仍建议使用 PPT 或希沃。
 
-## Quick start
+## 从源码构建
 
-### Just use it
-
-Download the release, double-click `courseware.html`, press `F`.
-
-### Build from source
+前置环境：Node.js 20+、Python 3.10+，并确保 `python` 命令在 PATH 中。
 
 ```bash
-git clone https://github.com/<you>/math-courseware-player.git
+git clone https://github.com/wanawan2025/math-courseware-player.git
 cd math-courseware-player
-
-# KaTeX is not vendored. Get it:
-npm install katex          # or: download the release and unzip katex/ next to this repo
-
-python build/pack.py examples/content.trig.js courseware.html
+npm ci
+npx playwright install chromium
+npm run build
 ```
 
-`pack.py` inlines `katex.min.js`, `auto-render.min.js` and every font file as data URIs,
-then verifies that no external reference to `katex/` remains.
+Linux 若缺少浏览器运行库，请使用 `npx playwright install --with-deps chromium`。
 
-### Write your own deck
+依赖版本固定在 [`package-lock.json`](package-lock.json) 中，KaTeX 固定为 `0.16.11`。打包脚本会同时支持 npm 的 `dist/` 目录和 GitHub Release 解压目录。
 
-Everything about a deck lives in one file — the content file. It exports two globals:
-
-```js
-window.DECK_CSS = `
-  .item{font-size:44px;font-weight:700;line-height:1.5;margin-bottom:16px}
-  .no{color:#9C3D2E;margin-right:14px}
-`;
-
-window.SLIDES = [
-  String.raw`
-<div class="hd"><div class="subj">数学</div><div class="tag">三角恒等变换</div></div>
-<div class="label">例 题</div>
-<div class="item"><span class="no">①</span>化简 $f(x)=\sin\left(\frac{\pi}{3}+4x\right)$</div>
-`,
-  String.raw`
-<div class="hd"><div class="subj">数学</div><div class="tag">板书</div></div>
-<div class="note">这一页留白，讲课时直接在上面写。</div>
-`,
-];
-```
-
-Use `String.raw` so backslashes in LaTeX survive. Then:
+运行全部检查：
 
 ```bash
-python build/pack.py mycontent.js mycourseware.html
+npx playwright install chromium
+npm test
 ```
 
----
+测试包括：离线构建、许可证、外链检查、DPR=2 笔迹位置、翻页、自动保存、另存 HTML 后继续书写、页结构恢复、JSON 导入防注入、JSON 导出、旧版 JSON 手动导入等。
 
-## Keyboard shortcuts
+Release 同时提供 `SHA256SUMS`。Linux/macOS 可在下载目录运行 `sha256sum -c SHA256SUMS`；Windows PowerShell 可运行 `Get-FileHash courseware.html -Algorithm SHA256` 并对照文件内容。
 
-| Key | Action |
+## 快捷键
+
+| 按键 | 作用 |
 |---|---|
-| `→` `↓` `Space` `PageDown` | Next slide |
-| `←` `↑` `PageUp` `Backspace` | Previous slide |
-| `F` | Fullscreen |
-| `P` | Pen |
-| `E` | Eraser |
-| `Ctrl+Z` | Undo stroke |
-| `D` | Duplicate current page (blank) |
-| `N` | Insert blank page |
-| `L` `A` `R` `O` | Line / arrow / rectangle / ellipse |
+| `→` `↓` `Space` `PageDown` `Enter` | 下一页 |
+| `←` `↑` `PageUp` `Backspace` | 上一页 |
+| `Home` `End` | 第一页 / 最后一页 |
+| `F` | 全屏 |
+| `P` `E` | 笔 / 橡皮 |
+| `L` `A` `R` `O` | 直线 / 箭头 / 矩形 / 椭圆 |
+| `Ctrl+Z` | 撤销一笔 |
+| `Ctrl+Shift+Z` / `Ctrl+Y` | 重做 |
+| `D` | 复制当前页为空白页 |
+| `N` | 插入空白页 |
 
----
+## 数据保存说明
 
-## Notes on the design
+- **浏览器自动保存**：每笔结束后会保存笔迹、页结构、当前页和工具状态。清理浏览器数据、换电脑或换浏览器后会丢失。
+- **保存 HTML**：点「💾 保存笔迹」把整份课件和笔迹存成一个可移植的 HTML 文件，推荐上课前和下课后各保存一次。
+- **导出 JSON**：点「⇩ 导出笔迹」保存备份；「载笔迹」会在完整校验后询问是否替换当前页和笔迹。
+- 不同课件使用独立 `deckId`，不会因为同名而串笔迹。高级用户可在内容文件中设置 `window.DECK_ID` 做进一步隔离。
 
-**Why a fixed 1600×900 stage?** Slide decks are authored once and shown on wildly
-different projectors. Authoring at a fixed size and scaling with a CSS transform means
-the layout is identical everywhere — nothing reflows, nothing wraps differently, and
-what you rehearsed is what the class sees.
+## 设计取舍
 
-**Why is the ink a separate canvas?** If strokes were injected into the DOM, exporting
-would require re-serialising the DOM and the PDF would contain your handwriting as
-unselectable vector noise interleaved with the layout. Keeping strokes on a canvas above
-the slide lets the print path composite them deterministically, one page at a time.
+**为什么固定 1600×900？** 课件写一次，要投到差别很大的投影仪上。固定舞台再等比缩放，布局不会随屏幕重排。
 
-**Why single file?** Courseware gets emailed, put on a USB stick, opened on a school
-PC with no internet. A deck that needs a CDN is a deck that fails on the day it matters.
+**为什么手写层独立？** 笔迹保存在 canvas 上，内容层保持干净，保存和恢复都可以逐页确定性处理。
 
----
+**为什么坚持单文件？** 课件是要被发邮件、拷 U 盘、带到没网学校电脑上的文件。依赖 CDN 的课件，可能在最要紧那天罢工。
 
-## Screenshots
+## 截图
 
-- `docs/screenshots/preview-1920x1080.png` — the player at projector resolution
-- `docs/screenshots/preview-1024x768.png` — scaled down to a small display
-- `docs/screenshots/exported-with-ink.pdf` — an exported PDF showing that the
-  handwriting survives the export
+- [`docs/screenshots/preview-1920x1080.png`](docs/screenshots/preview-1920x1080.png) — 1080p 投影效果
+- [`docs/screenshots/preview-1024x768.png`](docs/screenshots/preview-1024x768.png) — 小屏缩放效果
+- [`docs/screenshots/exported-with-ink.pdf`](docs/screenshots/exported-with-ink.pdf) — 带手写笔迹的打印效果
 
----
+## 许可
 
-## License
+MIT，见 [LICENSE](LICENSE)。KaTeX 代码为 MIT，字体和部分 SVG 字形使用 SIL OFL 1.1，完整第三方声明见 [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt)。
 
-MIT — see [LICENSE](LICENSE).
-
-KaTeX is also MIT licensed and is bundled at build time, not vendored in this repository.
-
----
-
-[中文版](README.zh.md) · [MIT License](LICENSE)
+[English](README.en.md) · [完整使用说明](docs/使用说明.md) · [Releases](https://github.com/wanawan2025/math-courseware-player/releases)

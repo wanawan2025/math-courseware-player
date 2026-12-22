@@ -1,0 +1,21 @@
+{
+  "name": "math-courseware-player",
+  "version": "1.0.0",
+  "private": true,
+  "description": "跨平台离线数学课件播放器：单文件 HTML、KaTeX 公式、手写批注与笔迹持久化。",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "python build/pack.py",
+    "test:pack": "python -m unittest discover -s tests -p \"test_*.py\"",
+    "test": "npm run build && npm run test:pack && playwright test"
+  },
+  "dependencies": {
+    "katex": "0.16.11"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1"
+  }
+}

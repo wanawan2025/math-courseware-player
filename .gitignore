@@ -1,9 +1,17 @@
 # Python
 __pycache__/
 *.py[cod]
+.venv/
 
-# Node
+# Node / browser tests
 node_modules/
+katex/
+katex.tgz
+test-results/
+playwright-report/
+release-package/
+math-courseware-player-*.zip
+SHA256SUMS
 
 # OS
 .DS_Store
